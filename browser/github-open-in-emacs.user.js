@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         GitHub: Open in Emacs
 // @namespace    https://github.com/kidd/org-protocol-github-lines
-// @version      2.0.0
-// @description  Add an "Open in Emacs" button next to Cancel/Comment in GitHub diff comment boxes. It opens that file and line in Emacs through org-protocol.
+// @version      2.1.0
+// @description  Add an "Open in Emacs" button next to Cancel/Comment and Resolve in GitHub diff comments. It opens that file and line in Emacs through org-protocol.
 // @author       Raimon Grau
 // @homepageURL  https://github.com/kidd/org-protocol-github-lines
 // @match        https://github.com/*
@@ -176,10 +176,15 @@
     return null;
   }
 
-  // Copy Cancel so the button looks native (Primer styles depend on
-  // data-variant/data-size), but drop anything GitHub hooks behaviour onto.
-  function makeButton(cancel) {
-    const btn = cancel.cloneNode(true);
+  // Threads also get a button next to "Resolve comment" (React) or
+  // "Resolve conversation" (classic), so no reply box has to be opened.
+  const RESOLVE_LABELS = /^(Un)?[Rr]esolve (comment|conversation)$/;
+
+  // Copy the neighbouring button so ours looks native (Primer styles depend
+  // on data-variant/data-size), but drop anything GitHub hooks behaviour onto.
+  function makeButton(model) {
+    const label = model.textContent.trim();
+    const btn = model.cloneNode(true);
     btn.setAttribute(MARK, '');
     btn.type = 'button';
     btn.className = Array.from(btn.classList).filter((c) => !c.startsWith('js-')).join(' ');
@@ -192,22 +197,22 @@
     }
     const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      if (t.nodeValue.trim() === 'Cancel') t.nodeValue = t.nodeValue.replace('Cancel', LABEL);
+      if (t.nodeValue.trim() === label) t.nodeValue = t.nodeValue.replace(label, LABEL);
     }
     btn.title = 'Open this file and line in Emacs (org-protocol)';
     return btn;
   }
 
-  function addButton(textarea) {
-    if (!isDiffCommentBox(textarea)) return;
-    const cancel = findCancelButton(textarea);
-    if (!cancel || cancel.parentElement.querySelector(`[${MARK}]`)) return;
+  // Insert an Emacs button before `before`, styled like `model`, for the
+  // comment box or thread that contains `context`.
+  function insertButton(model, before, context) {
+    if (before.previousElementSibling?.hasAttribute(MARK)) return null;
 
-    const btn = makeButton(cancel);
+    const btn = makeButton(model);
     let url = null;
     // Resolve now, so the click can navigate synchronously and Chrome
     // sees it as a user gesture.
-    const resolving = locate(textarea).then((loc) => {
+    const resolving = locate(context).then((loc) => {
       log('location', loc);
       url = loc ? orgProtocolUrl(loc) : null;
       btn.title = url ? `${LABEL}: ${loc.file}${loc.line ? ':' + loc.line : ''}` : `${LABEL}: could not find file/line`;
@@ -219,14 +224,33 @@
       e.stopPropagation();
       const target = url || (await resolving);
       if (target) window.location.href = target;
-      else console.warn('[open-in-emacs] could not work out file/line for this comment box', textarea);
+      else console.warn('[open-in-emacs] could not work out file/line for', context);
     });
 
-    cancel.parentElement.insertBefore(btn, cancel);
+    before.parentElement.insertBefore(btn, before);
+    return btn;
+  }
+
+  function addCommentBoxButton(textarea) {
+    if (!isDiffCommentBox(textarea)) return;
+    const cancel = findCancelButton(textarea);
+    if (cancel) insertButton(cancel, cancel, textarea);
+  }
+
+  function addThreadButton(resolve) {
+    if (resolve.hasAttribute(MARK) || !isDiffCommentBox(resolve)) return;
+    if (!RESOLVE_LABELS.test(resolve.textContent.trim())) return;
+    // "Resolve comment" can be half of a split button (with a reasons
+    // dropdown); go outside the group so ours does not glue onto it.
+    const group = resolve.parentElement.closest('[data-component="ButtonGroup"], [class*="ButtonGroup"], [role="group"]');
+    const before = group && group.contains(resolve) && group.querySelectorAll('button').length <= 3 ? group : resolve;
+    const btn = insertButton(resolve, before, resolve);
+    if (btn) btn.style.marginRight = '8px';
   }
 
   function scan() {
-    document.querySelectorAll('textarea').forEach(addButton);
+    document.querySelectorAll('textarea').forEach(addCommentBoxButton);
+    document.querySelectorAll('button').forEach(addThreadButton);
   }
 
   let scheduled = false;

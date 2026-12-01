@@ -7,9 +7,10 @@
   [[./button.png]]
 
 ** How it works
-   1. A userscript adds an *Open in Emacs* button next to /Cancel/ and
-      /Comment/ in every comment box on a GitHub diff: pull request
-      "Files changed" (classic and new React view) and commits.
+   1. A userscript adds an *Open in Emacs* button next to /Cancel/ in
+      every comment box on a GitHub diff, and next to /Resolve comment/
+      on existing review threads: pull request "Files changed" (classic
+      and new React view) and commits.
    2. The button opens
       =org-protocol://github-lines?repo=USER/PROJECT&file=PATH&line=N=.
    3. The OS hands that URL to =emacsclient=.

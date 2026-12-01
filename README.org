@@ -1,28 +1,43 @@
 * org-protocol-github-lines
 
-  The purpose of this plugin is to make it easier to switch from your
-  browser to emacs when looking at code reviews
-  [[file:http://puntoblogspot.blogspot.com.es/2012/10/github-emacs-org-protocol-github-lines.html][blogpost and demo]]
+  Jump from a GitHub code review in your browser to the same file and
+  line in Emacs.
+
+  Every comment box on a GitHub diff gets an *Open in Emacs* button, and
+  so does every existing review thread. Click it and Emacs opens your
+  local checkout of the repo at the line being discussed.
 
   [[./button.png]]
 
   [[./resolve-button.png]]
 
+  The original 2012 version is described in this
+  [[http://puntoblogspot.blogspot.com/2012/10/github-emacs-org-protocol-github-lines.html][blog post and demo]].
+  The idea is the same, but the names have changed since then: the
+  protocol is now =github-lines= (it was =github-comment=) and the
+  variable is =org-protocol-github-projects= (it was
+  =org-protocol-projects=).
+
 ** How it works
-   1. A userscript adds an *Open in Emacs* button next to /Cancel/ in
-      every comment box on a GitHub diff, and next to /Resolve comment/
-      on existing review threads: pull request "Files changed" (classic
-      and new React view) and commits.
+   1. A userscript adds an *Open in Emacs* button in two places:
+      - next to /Cancel/ in every comment box on a GitHub diff;
+      - next to /Resolve comment/ (/Resolve conversation/ in the classic
+        view) on existing review threads.
+      It works on pull request "Files changed", in both the classic and
+      the new React view, and on commits.
    2. The button opens
       =org-protocol://github-lines?repo=USER/PROJECT&file=PATH&line=N=.
    3. The OS hands that URL to =emacsclient=.
    4. =org-protocol-github-lines.el= opens PATH at line N in your local
-      checkout of USER/PROJECT.
+      checkout of USER/PROJECT, and brings Emacs to the front.
+
+   Old-style links (=org-protocol://github-lines://USER/PROJECT/PATH/N=)
+   still work.
 
 ** Requirements
-   - Emacs with org-mode (org-protocol ships with it) and a running server
-     (=M-x server-start=)
-   - A userscript manager: Tampermonkey, Violentmonkey…
+   - Emacs with Org (org-protocol ships with it) and a running server
+     (=M-x server-start=). Tested with Emacs 30.2 and Org 9.7.
+   - A userscript manager in your browser: Tampermonkey, Violentmonkey…
 
 ** Install
 *** Emacs
@@ -32,7 +47,8 @@
       (server-start)
 
       ;; Where your checkouts live.  A repo "user/project" is found in
-      ;; DIR/project for each DIR here:
+      ;; DIR/project for each DIR here.  The default is only
+      ;; `temporary-file-directory', so set this.
       (setq org-protocol-github-project-directories '("~/src" "~/work"))
       ;; Explicit mappings win over the directory search:
       (setq org-protocol-github-projects
@@ -47,11 +63,11 @@
     (Dashboard → Utilities → Import from file, or paste it into a new
     script).
 
-    The first click shows a prompt like "Open EmacsOrgProtocol?" Tick
-    /Always allow github.com to open links of this type/.
+    In Chrome, Tampermonkey only runs scripts when /Allow User Scripts/
+    is on: =chrome://extensions= → Tampermonkey → Details.
 
-    If the button does not appear or opens the wrong place, set
-    =DEBUG = true= at the top of the script and look at the console.
+    The first click asks whether github.com may open the handler app.
+    Tick /Always allow github.com to open links of this type/.
 
 *** OS
 **** macOS
@@ -65,22 +81,61 @@
      #+end_src
 
      This builds =~/Applications/EmacsOrgProtocol.app= from
-     [[./os/macos/org-protocol.applescript]]. The app runs =emacsclient -n URL=,
-     starts Emacs if its server isn't running, and brings Emacs to the
-     front. Override =APP= or =EMACSCLIENT= in the environment if needed.
-     To remove it, delete the app.
+     [[./os/macos/org-protocol.applescript]] and registers it as the
+     handler for =org-protocol:=.
+
+     The app is not resident. macOS starts it when a link is clicked; it
+     runs =emacsclient -n URL=, starts Emacs first if its server isn't
+     running, brings Emacs to the front, and quits.
+
+     Set =APP= or =EMACSCLIENT= in the environment to change where the
+     app goes or which =emacsclient= it calls. To uninstall, delete the
+     app.
 
 **** Linux
-     Register a desktop entry for =x-scheme-handler/org-protocol= that
-     runs =emacsclient -n %u=; see
-     https://orgmode.org/worg/org-contrib/org-protocol.html.
-     [[./os/xdg-open]] is the old patched xdg-open approach.
+     Register =emacsclient= as the handler for =org-protocol:= links.
+     Save this as =~/.local/share/applications/org-protocol.desktop=:
+
+     #+begin_src conf
+       [Desktop Entry]
+       Name=org-protocol
+       Exec=emacsclient -n %u
+       Type=Application
+       Terminal=false
+       NoDisplay=true
+       MimeType=x-scheme-handler/org-protocol;
+     #+end_src
+
+     Then run:
+
+     #+begin_src sh
+       update-desktop-database ~/.local/share/applications/
+       xdg-mime default org-protocol.desktop x-scheme-handler/org-protocol
+     #+end_src
+
+     See https://orgmode.org/worg/org-contrib/org-protocol.html for more.
+     [[./os/xdg-open]] is the old approach: a patched =xdg-open=.
+
+** Troubleshooting
+   - *No button:* check that the script is enabled for github.com and,
+     in Chrome, that /Allow User Scripts/ is on. Then set =DEBUG = true=
+     at the top of the script and look at the browser console. Hovering
+     the button shows the file and line it will open.
+   - *Nothing happens on click:* test the OS part on its own with the
+     =open= (macOS) or =xdg-open= (Linux) command above.
+   - *"Project USER/PROJECT not found on local machine":* add the
+     checkout's parent directory to
+     =org-protocol-github-project-directories=, or add an entry to
+     =org-protocol-github-projects=.
+   - *Deleted lines:* on the old (left) side of a diff, the line number
+     refers to the old version of the file. Emacs opens that line in
+     your current checkout and says so in the echo area.
 
 ** Clone button
    [[./browser/org-protocol-github-repo.user.js]] adds a "Clone" button
-   on repo pages that clones the repo into the first of
-   =org-protocol-github-project-directories= (or opens it if it is
-   already there). It has not been updated for today's GitHub yet.
+   on repo pages. It clones the repo into the first of
+   =org-protocol-github-project-directories=, or opens it if it's
+   already there. It has not been updated for today's GitHub yet.
 
    [[./clone-button.png]]
 

@@ -6,6 +6,8 @@
 
   [[./button.png]]
 
+  [[./resolve-button.png]]
+
 ** How it works
    1. A userscript adds an *Open in Emacs* button next to /Cancel/ in
       every comment box on a GitHub diff, and next to /Resolve comment/

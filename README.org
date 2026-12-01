@@ -5,40 +5,81 @@
   [[file:http://puntoblogspot.blogspot.com.es/2012/10/github-emacs-org-protocol-github-lines.html][blogpost and demo]]
 
   [[./button.png]]
+
+** How it works
+   1. A userscript adds an *Open in Emacs* button next to /Cancel/ and
+      /Comment/ in every comment box on a GitHub diff: pull request
+      "Files changed" (classic and new React view) and commits.
+   2. The button opens
+      =org-protocol://github-lines?repo=USER/PROJECT&file=PATH&line=N=.
+   3. The OS hands that URL to =emacsclient=.
+   4. =org-protocol-github-lines.el= opens PATH at line N in your local
+      checkout of USER/PROJECT.
+
 ** Requirements
-   - org-mode
-   - org-protocol
+   - Emacs with org-mode (org-protocol ships with it) and a running server
+     (=M-x server-start=)
+   - A userscript manager: Tampermonkey, Violentmonkey…
 
-** Manual and usage
-   In github pull request views, add an emacs button that makes emacs open that file/line.
-   [[file:http://puntoblogspot.blogspot.com.es/2012/10/github-emacs-org-protocol-github-lines.html][blogpost and demo]]
+** Install
+*** Emacs
+    #+begin_src emacs-lisp
+      (add-to-list 'load-path "/path/to/org-protocol-github-lines")
+      (require 'org-protocol-github-lines)
+      (server-start)
 
-   At some point it got support for bitbucket repos also but it hasn't
-   been updated in a while. PRs welcome.
+      ;; Where your checkouts live.  A repo "user/project" is found in
+      ;; DIR/project for each DIR here:
+      (setq org-protocol-github-project-directories '("~/src" "~/work"))
+      ;; Explicit mappings win over the directory search:
+      (setq org-protocol-github-projects
+            '(("metabase/metabase" . "~/workspace/metabase")))
+    #+end_src
 
-** Code
-*** Firefox/Chrome
-    Use tampermonkey or whatever other *monkey in your browser to add
-    userscripts.
+    If neither finds the project, the roots that project.el already
+    knows (=project-known-project-roots=) are searched by directory name.
 
-    Install [[./browser/edit-with-emacs.js]] to add the "Open with emacs"
-    button on code comments.
+*** Browser
+    Install [[./browser/github-open-in-emacs.user.js]] in Tampermonkey
+    (Dashboard → Utilities → Import from file, or paste it into a new
+    script).
 
-    Install [[./browser/org-protocol-github-repo.user.js]] to add a "Clone"
-    button on the main pages of repos.
+    The first click shows a prompt like "Open EmacsOrgProtocol?" Tick
+    /Always allow github.com to open links of this type/.
 
-    [[./clone-button.png]]
+    If the button does not appear or opens the wrong place, set
+    =DEBUG = true= at the top of the script and look at the console.
 
 *** OS
-    os/xdg-open Predefine org-protocol to open emacsclient
-    - https://orgmode.org/worg/org-contrib/org-protocol.html
+**** macOS
+     Emacs.app does not register the =org-protocol:= URL scheme, so
+     install a tiny handler app:
 
-**** If you use Firefox:
-    - http://kb.mozillazine.org/Register_protocol
+     #+begin_src sh
+       os/macos/install.sh
+       # test it:
+       open 'org-protocol://github-lines?repo=kidd/org-protocol-github-lines&file=README.org&line=10'
+     #+end_src
 
+     This builds =~/Applications/EmacsOrgProtocol.app= from
+     [[./os/macos/org-protocol.applescript]]. The app runs =emacsclient -n URL=,
+     starts Emacs if its server isn't running, and brings Emacs to the
+     front. Override =APP= or =EMACSCLIENT= in the environment if needed.
+     To remove it, delete the app.
 
-*** Emacs
-    org-protocol-github-lines.el contains the code to open the actual file
+**** Linux
+     Register a desktop entry for =x-scheme-handler/org-protocol= that
+     runs =emacsclient -n %u=; see
+     https://orgmode.org/worg/org-contrib/org-protocol.html.
+     [[./os/xdg-open]] is the old patched xdg-open approach.
+
+** Clone button
+   [[./browser/org-protocol-github-repo.user.js]] adds a "Clone" button
+   on repo pages that clones the repo into the first of
+   =org-protocol-github-project-directories= (or opens it if it is
+   already there). It has not been updated for today's GitHub yet.
+
+   [[./clone-button.png]]
 
 * Authors & contribs
 

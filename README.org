@@ -84,6 +84,15 @@
 
    [[./clone-button.png]]
 
+* UPDATE 2026
+- open claude
+- look at this repo, study it a bit, look into the blogpost that the readme refers
+- I want to bring it to current date. the idea is the same. all the dialogs to add a comment in code (mostly in PRs), they should have an extra button to "cancel" , "comment", that makes
+  emacsclient open that file and line.
+  - It has to be a tampermonkey script
+  - it has to be up to date to today's github
+  - I'm using mac now, so you should solve how to use org-protocol with mac.
+
 * Authors & contribs
 
   - [[http://github.com/kidd][Raimon Grau Cusco]] <raimonster@gmail.com>
